@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "logmon"
+version = "0.1.0"
+description = "Zero-dependency web server for monitoring live logs and plotting events of interest."
+readme = "README.md"
+license = "0BSD"
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["logging", "monitoring", "events", "visualization", "plotly", "sse"]
+classifiers = [
+    "License :: OSI Approved :: Zero-Clause BSD (0BSD)",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Logging",
+    "Topic :: System :: Monitoring",
+]
+
+[project.urls]
+Repository = "https://github.com/kelexelek/logmon"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/logmon"]
