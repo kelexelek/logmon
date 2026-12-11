@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="color-scheme" content="dark" />
+  <title>LogMon</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #0d1117;
+      color: #e6edf3;
+      overflow: hidden;
+    }
+
+    /* Top Tab Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 0 14px;
+      height: 42px;
+      flex-shrink: 0;
+    }
+    .tab-group {
+      display: flex;
+      align-items: stretch;
+      height: 100%;
+      gap: 4px;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #e6edf3;
+      display: flex;
+      align-items: center;
+      padding-right: 10px;
+      margin-right: 4px;
+      border-right: 1px solid #30363d;
+      letter-spacing: 0.2px;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #8b949e;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn:hover {
+      color: #e6edf3;
+      background: #21262d;
+    }
+    .tab-btn.active {
+      color: #58a6ff;
+      border-bottom-color: #58a6ff;
+    }
+    .tab-badge {
+      font-size: 11px;
+      background: #21262d;
+      color: #8b949e;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .tab-btn.active .tab-badge {
+      background: rgba(56, 139, 253, 0.2);
+      color: #58a6ff;
+    }
+    .status {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .status.live {
+      background: rgba(46, 160, 67, 0.2);
+      color: #3fb950;
+      border: 1px solid rgba(63, 185, 80, 0.35);
+    }
+    .status.offline {
+      background: rgba(248, 81, 73, 0.2);
+      color: #f85149;
+      border: 1px solid rgba(248, 81, 73, 0.35);
+    }
+
+    /* Tab Views */
+    .tab-view {
+      flex: 1;
+      display: none;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .tab-view.active {
+      display: flex;
+    }
+
+    /* Events View */
+    #sidebar {
+      flex: 0 0 360px;
+      width: 360px;
+      min-width: 160px;
+      max-width: 900px;
+      background: #161b22;
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+    }
+    #sidebar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 8px;
+      color: #e6edf3;
+      gap: 8px;
+    }
+    .tree-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-xs {
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #c9d1d9;
+      cursor: pointer;
+    }
+    .btn-xs:hover:not(:disabled) {
+      background: #30363d;
+      border-color: #8b949e;
+      color: #e6edf3;
+    }
+    .btn-xs:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    #tree-container {
+      overflow-y: auto;
+      flex: 1;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      outline: none;
+      padding: 4px 0;
+      font-size: 13px;
+    }
+    #tree-container:focus {
+      border-color: #58a6ff;
+      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.25);
+    }
+    .tree-group {
+      user-select: none;
+    }
+    .tree-node {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #c9d1d9;
+    }
+    .tree-node:hover {
+      background: #21262d;
+    }
+    .tree-node.folder-node {
+      font-weight: 600;
+      color: #e6edf3;
+    }
+    .tree-node.leaf-node {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+    .tree-node.leaf-node.selected {
+      background: #1f6feb;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .tree-caret {
+      width: 12px;
+      display: inline-block;
+      text-align: center;
+      font-size: 10px;
+      color: #8b949e;
+      flex-shrink: 0;
+    }
+    .tree-meta {
+      margin-left: auto;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 11px;
+      opacity: 0.75;
+      flex-shrink: 0;
+    }
+    #resizer {
+      width: 5px;
+      cursor: col-resize;
+      background: #30363d;
+      flex-shrink: 0;
+      touch-action: none;
+      transition: background-color 0.12s ease;
+    }
+    #resizer:hover,
+    #resizer.dragging {
+      background: #58a6ff;
+    }
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 14px;
+      overflow: hidden;
+      min-width: 0;
+      background: #0d1117;
+    }
+    #meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+      gap: 12px;
+    }
+    #meta-title {
+      font-size: 15px;
+      font-weight: 700;
+      user-select: text;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #e6edf3;
+    }
+    #meta-stats {
+      font-size: 12px;
+      color: #8b949e;
+      flex-shrink: 0;
+    }
+    #plot-container {
+      flex: 1;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      min-height: 0;
+    }
+
+    /* Logs View */
+    #view-logs {
+      flex-direction: column;
+      padding: 10px 14px;
+      gap: 8px;
+      background: #0d1117;
+    }
+    #logs-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 8px 10px;
+      flex-shrink: 0;
+    }
+    .logs-search-group,
+    .logs-pager-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #log-search-input {
+      width: 280px;
+      padding: 5px 8px;
+      font-size: 13px;
+      background: #0d1117;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      outline: none;
+    }
+    #log-search-input::placeholder {
+      color: #6e7681;
+    }
+    #log-search-input:focus {
+      border-color: #58a6ff;
+      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.25);
+    }
+    .btn {
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #c9d1d9;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) {
+      background: #30363d;
+      border-color: #8b949e;
+      color: #e6edf3;
+    }
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    #search-status,
+    #pager-info {
+      font-size: 12px;
+      color: #8b949e;
+      white-space: nowrap;
+    }
+    #log-container {
+      flex: 1;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 6px 0;
+    }
+    .log-row {
+      display: flex;
+      padding: 1px 10px;
+      white-space: pre;
+    }
+    .log-row:hover {
+      background: #21262d;
+    }
+    .log-row.target-row {
+      background: rgba(187, 128, 9, 0.22);
+      border-left: 3px solid #d29922;
+      padding-left: 7px;
+    }
+    .log-ln {
+      color: #6e7681;
+      user-select: none;
+      text-align: right;
+      min-width: 64px;
+      padding-right: 12px;
+      flex-shrink: 0;
+    }
+    .log-ts {
+      color: #58a6ff;
+      padding-right: 12px;
+      flex-shrink: 0;
+    }
+    .log-text {
+      color: #e6edf3;
+    }
+    .log-text mark {
+      background: #d29922;
+      color: #0d1117;
+      border-radius: 2px;
+      padding: 0 2px;
+      font-weight: 600;
+    }
+    .log-empty {
+      padding: 24px;
+      text-align: center;
+      color: #8b949e;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div id="top-bar">
+    <div class="tab-group" role="tablist">
+      <span class="brand-title">LogMon</span>
+      <button id="tab-logs" class="tab-btn active" role="tab" aria-selected="true">
+        Logs <span id="logs-total-badge" class="tab-badge">0</span>
+      </button>
+      <button id="tab-events" class="tab-btn" role="tab" aria-selected="false">Events</button>
+    </div>
+    <span id="conn-status" class="status offline">Connecting...</span>
+  </div>
+
+  <!-- Logs Tab (Default Active) -->
+  <div id="view-logs" class="tab-view active">
+    <div id="logs-toolbar">
+      <div class="logs-search-group">
+        <input id="log-search-input" type="text" placeholder="Search entire log... (Ctrl/Cmd+F)" autocomplete="off" />
+        <button id="btn-search-prev" class="btn" title="Previous match (Shift+Enter)" disabled>▲</button>
+        <button id="btn-search-next" class="btn" title="Next match (Enter)" disabled>▼</button>
+        <button id="btn-search-clear" class="btn" title="Clear search" disabled>✕</button>
+        <span id="search-status"></span>
+      </div>
+      <div class="logs-pager-group">
+        <button id="btn-page-first" class="btn" title="First 500 lines">⟪ First</button>
+        <button id="btn-page-prev" class="btn" title="Previous 500 lines">◀ Prev</button>
+        <span id="pager-info">Lines 0 – 0 of 0</span>
+        <button id="btn-page-next" class="btn" title="Next 500 lines">Next ▶</button>
+        <button id="btn-page-last" class="btn" title="Last 500 lines">Last ⟫</button>
+      </div>
+    </div>
+    <div id="log-container" tabindex="0"></div>
+  </div>
+
+  <!-- Events Tab -->
+  <div id="view-events" class="tab-view">
+    <div id="sidebar">
+      <div id="sidebar-header">
+        <span>Event Series</span>
+        <div class="tree-actions">
+          <button id="btn-expand-all" class="btn-xs" title="Expand all folders">Expand All</button>
+          <button id="btn-collapse-all" class="btn-xs" title="Collapse all folders">Collapse All</button>
+        </div>
+      </div>
+      <div id="tree-container" tabindex="0" role="tree" aria-label="Event series tree"></div>
+    </div>
+
+    <div id="resizer" title="Drag to resize event series panel" role="separator" aria-orientation="vertical"></div>
+
+    <div id="main">
+      <div id="meta-bar">
+        <div id="meta-title">No events recorded</div>
+        <div id="meta-stats"></div>
+      </div>
+      <div id="plot-container"></div>
+    </div>
+  </div>
+
+  <script>
+    const PAGE_SIZE = 500;
+    const SEARCH_BEFORE = 50;
+    const SEARCH_AFTER = 450;
+    const MIN_SIDEBAR_WIDTH = 160;
+    const MAX_SIDEBAR_WIDTH = 900;
+    const TIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%L";
+    const TRACE_COLORS = ["#58a6ff", "#ff9f43", "#3fb950", "#f85149", "#bc8cff", "#39c5cf", "#f778ba", "#e3b341"];
+
+    const PLOT_DARK_BASE = {
+      paper_bgcolor: "#161b22",
+      plot_bgcolor: "#0d1117",
+      font: { color: "#c9d1d9" },
+      hoverlabel: {
+        bgcolor: "#21262d",
+        bordercolor: "#30363d",
+        font: { color: "#e6edf3" }
+      }
+    };
+
+    // --- Shared / Events state ---
+    const seriesByKey = {};
+    const collapsedKeys = new Set();
+    const knownFolderKeys = new Set();
+    let selectedKey = null;
+    let visibleLeafKeys = [];
+    let renderScheduled = false;
+    let treeDirty = true;
+    let userZoomedX = false;
+    let manualXRange = null;
+    let activeTab = "logs";
+
+    // --- Logs state ---
+    let totalLogs = 0;
+    let readerOffset = 0;
+    let readerEntries = [];
+    let readerTargetIndex = null;
+    let readerInitialized = false;
+    let readerTailing = true; // true only when on the last page and scrolled to the bottom
+    let programmaticScroll = false;
+    let tailRefreshTimer = null;
+    let searchQuery = "";
+    let searchMatchNum = 0;
+    let searchTotalMatches = 0;
+
+    // --- DOM references ---
+    const tabEventsBtn = document.getElementById("tab-events");
+    const tabLogsBtn = document.getElementById("tab-logs");
+    const viewEventsEl = document.getElementById("view-events");
+    const viewLogsEl = document.getElementById("view-logs");
+    const logsTotalBadgeEl = document.getElementById("logs-total-badge");
+    const statusEl = document.getElementById("conn-status");
+
+    const sidebarEl = document.getElementById("sidebar");
+    const btnExpandAll = document.getElementById("btn-expand-all");
+    const btnCollapseAll = document.getElementById("btn-collapse-all");
+    const resizerEl = document.getElementById("resizer");
+    const treeEl = document.getElementById("tree-container");
+    const metaTitleEl = document.getElementById("meta-title");
+    const metaStatsEl = document.getElementById("meta-stats");
+    const plotEl = document.getElementById("plot-container");
+
+    const logSearchInput = document.getElementById("log-search-input");
+    const btnSearchPrev = document.getElementById("btn-search-prev");
+    const btnSearchNext = document.getElementById("btn-search-next");
+    const btnSearchClear = document.getElementById("btn-search-clear");
+    const searchStatusEl = document.getElementById("search-status");
+    const btnPageFirst = document.getElementById("btn-page-first");
+    const btnPagePrev = document.getElementById("btn-page-prev");
+    const btnPageNext = document.getElementById("btn-page-next");
+    const btnPageLast = document.getElementById("btn-page-last");
+    const pagerInfoEl = document.getElementById("pager-info");
+    const logContainerEl = document.getElementById("log-container");
+
+    // --- Smart Tailing Scroll Detection ---
+    function isScrolledToBottom() {
+      // 15px tolerance for fractional DPI scaling
+      return logContainerEl.scrollHeight - logContainerEl.scrollTop - logContainerEl.clientHeight <= 15;
+    }
+
+    logContainerEl.addEventListener("scroll", () => {
+      if (programmaticScroll) return;
+      const onLastPage = (readerOffset + readerEntries.length) >= totalLogs;
+      readerTailing = onLastPage && isScrolledToBottom();
+    });
+
+    // --- Tab switching ---
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const isEvents = tabName === "events";
+      tabEventsBtn.classList.toggle("active", isEvents);
+      tabEventsBtn.setAttribute("aria-selected", String(isEvents));
+      tabLogsBtn.classList.toggle("active", !isEvents);
+      tabLogsBtn.setAttribute("aria-selected", String(!isEvents));
+      viewEventsEl.classList.toggle("active", isEvents);
+      viewLogsEl.classList.toggle("active", !isEvents);
+
+      if (isEvents) {
+        render();
+        requestAnimationFrame(() => Plotly.Plots.resize(plotEl));
+      } else if ((!readerInitialized || readerTailing) && !searchQuery && totalLogs > 0) {
+        loadLogPage(null, true);
+      }
+    }
+
+    tabEventsBtn.addEventListener("click", () => switchTab("events"));
+    tabLogsBtn.addEventListener("click", () => switchTab("logs"));
+
+    // --- Global Ctrl+F / Cmd+F shortcut for full-log search ---
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        if (activeTab !== "logs") {
+          switchTab("logs");
+        }
+        logSearchInput.focus();
+        logSearchInput.select();
+      }
+    });
+
+    // --- Adjustable sidebar width ---
+    let draggingResizer = false;
+
+    resizerEl.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      draggingResizer = true;
+      resizerEl.classList.add("dragging");
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+      e.preventDefault();
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!draggingResizer) return;
+      if ((e.buttons & 1) !== 1) {
+        stopResize();
+        return;
+      }
+      const clamped = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, e.clientX));
+      sidebarEl.style.flex = "0 0 auto";
+      sidebarEl.style.width = `${clamped}px`;
+      Plotly.Plots.resize(plotEl);
+    });
+
+    function stopResize() {
+      if (!draggingResizer) return;
+      draggingResizer = false;
+      resizerEl.classList.remove("dragging");
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      Plotly.Plots.resize(plotEl);
+    }
+
+    window.addEventListener("mouseup", stopResize);
+    window.addEventListener("blur", stopResize);
+
+    // --- Arbitrary-depth tree ---
+    function getPathSegments(s) {
+      if (Array.isArray(s.path) && s.path.length > 0) {
+        return s.path.map(String);
+      }
+      return ["<events>"];
+    }
+
+    function getLeafDisplayName(segments) {
+      return segments[segments.length - 1] || "<events>";
+    }
+
+    function buildTree() {
+      const root = { children: new Map(), leaves: [] };
+      const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" });
+
+      for (const s of Object.values(seriesByKey)) {
+        const segments = getPathSegments(s);
+        let curr = root;
+        for (let i = 0; i < segments.length - 1; i++) {
+          const seg = segments[i];
+          if (!curr.children.has(seg)) {
+            curr.children.set(seg, { children: new Map(), leaves: [] });
+          }
+          curr = curr.children.get(seg);
+        }
+        curr.leaves.push({ series: s, segments });
+      }
+
+      function sortNode(node, prefixParts) {
+        const childNames = Array.from(node.children.keys()).sort(cmp);
+        const folders = childNames.map((seg) => {
+          const nextPrefix = [...prefixParts, seg];
+          const nodeKey = `folder:${nextPrefix.join("\x1f")}`;
+          // Start newly discovered folders collapsed by default
+          if (!knownFolderKeys.has(nodeKey)) {
+            knownFolderKeys.add(nodeKey);
+            collapsedKeys.add(nodeKey);
+          }
+          return {
+            nodeKey,
+            label: seg,
+            depth: prefixParts.length,
+            ...sortNode(node.children.get(seg), nextPrefix),
+          };
+        });
+
+        const leaves = node.leaves
+          .slice()
+          .sort((a, b) => cmp(getLeafDisplayName(a.segments), getLeafDisplayName(b.segments)))
+          .map((item) => ({
+            series: item.series,
+            segments: item.segments,
+            label: getLeafDisplayName(item.segments),
+            depth: prefixParts.length,
+          }));
+
+        return { folders, leaves };
+      }
+
+      return sortNode(root, []);
+    }
+
+    function toggleCollapse(nodeKey) {
+      if (collapsedKeys.has(nodeKey)) {
+        collapsedKeys.delete(nodeKey);
+      } else {
+        collapsedKeys.add(nodeKey);
+      }
+      treeDirty = true;
+      render();
+    }
+
+    function expandAllFolders() {
+      buildTree();
+      collapsedKeys.clear();
+      treeDirty = true;
+      render();
+    }
+
+    function collapseAllFolders() {
+      buildTree();
+      for (const key of knownFolderKeys) {
+        collapsedKeys.add(key);
+      }
+      treeDirty = true;
+      render();
+    }
+
+    btnExpandAll.addEventListener("click", expandAllFolders);
+    btnCollapseAll.addEventListener("click", collapseAllFolders);
+
+    function selectLeafByIndex(idx, shouldScroll = true) {
+      if (!visibleLeafKeys.length) return;
+      const clamped = Math.max(0, Math.min(visibleLeafKeys.length - 1, idx));
+      const nextKey = visibleLeafKeys[clamped];
+      if (nextKey !== selectedKey) {
+        selectedKey = nextKey;
+        treeDirty = true;
+        render();
+      }
+      if (shouldScroll) {
+        const activeEl = treeEl.querySelector(`.tree-node.leaf-node[data-key="${CSS.escape(nextKey)}"]`);
+        if (activeEl) {
+          activeEl.scrollIntoView({ block: "nearest" });
+        }
+      }
+    }
+
+    treeEl.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!visibleLeafKeys.length) return;
+      const currentIdx = selectedKey ? visibleLeafKeys.indexOf(selectedKey) : 0;
+      const delta = e.key === "ArrowDown" ? 1 : -1;
+      const nextIdx = currentIdx === -1 ? 0 : currentIdx + delta;
+      selectLeafByIndex(nextIdx, true);
+    });
+
+    // --- Data & plotting ---
+    function toUtcString(ms) {
+      return new Date(ms).toISOString().replace("Z", "");
+    }
+
+    function globalBounds() {
+      let minT = Infinity;
+      let maxT = -Infinity;
+      for (const s of Object.values(seriesByKey)) {
+        if (s.times.length > 0) {
+          const first = Number(s.times[0]);
+          const last = Number(s.times[s.times.length - 1]);
+          if (first < minT) minT = first;
+          if (last > maxT) maxT = last;
+        }
+      }
+      if (!Number.isFinite(minT) || !Number.isFinite(maxT)) return null;
+      if (minT === maxT) return [minT - 1000, maxT + 1000];
+      return [minT, maxT];
+    }
+
+    function extractValidPoints(times, values, logIndices) {
+      const validTimes = [];
+      const validValues = [];
+      const validLogIndices = [];
+      if (!Array.isArray(times) || !Array.isArray(values)) {
+        return [validTimes, validValues, validLogIndices];
+      }
+      const hasIdx = Array.isArray(logIndices) && logIndices.length === times.length;
+      const len = Math.min(times.length, values.length);
+      for (let i = 0; i < len; i++) {
+        const v = values[i];
+        if (v === null || v === undefined) continue;
+        const num = Number(v);
+        if (Number.isNaN(num)) continue;
+        validTimes.push(Number(times[i]));
+        validValues.push(num);
+        validLogIndices.push(hasIdx ? logIndices[i] : null);
+      }
+      return [validTimes, validValues, validLogIndices];
+    }
+
+    function extendSeriesToBounds(times, values, logIndices, earliestTs, latestTs) {
+      if (!times.length || !values.length) return [[], [], []];
+      const xs = times.slice();
+      const ys = values.slice();
+      const idxs = (logIndices && logIndices.length === xs.length)
+        ? logIndices.slice()
+        : new Array(xs.length).fill(null);
+
+      if (typeof latestTs === "number" && Number.isFinite(latestTs) && xs[xs.length - 1] < latestTs) {
+        xs.push(latestTs);
+        ys.push(ys[ys.length - 1]);
+        idxs.push(null);
+      }
+
+      return [xs.map(toUtcString), ys, idxs];
+    }
+
+    function applySample(ev) {
+      const cleanPath = Array.isArray(ev.path) ? ev.path.map(String) : [];
+      const key = ev.key || `${ev.units || ""}\x1f${cleanPath.join("/")}\x1f${ev.title || ""}`;
+      let entry = seriesByKey[key];
+      if (!entry) {
+        entry = {
+          key,
+          units: ev.units || "",
+          title: ev.title ?? null,
+          plot_type: ev.plot_type || "staircase",
+          path: cleanPath,
+          times: [],
+          log_indices: [],
+          metrics: {},
+        };
+        seriesByKey[key] = entry;
+        treeDirty = true;
+      }
+      if (ev.units) entry.units = ev.units;
+      if (ev.title !== undefined && ev.title !== null) entry.title = ev.title;
+      if (ev.plot_type) entry.plot_type = ev.plot_type;
+      if (Array.isArray(ev.path)) entry.path = ev.path.map(String);
+
+      const priorLen = entry.times.length;
+      entry.times.push(Number(ev.ts));
+      if (!Array.isArray(entry.log_indices)) {
+        entry.log_indices = new Array(priorLen).fill(null);
+      }
+      entry.log_indices.push(ev.log_index ?? null);
+
+      const metrics = ev.metrics || {};
+      for (const name of Object.keys(metrics)) {
+        if (name && !(name in entry.metrics)) {
+          entry.metrics[name] = new Array(priorLen).fill(null);
+        }
+      }
+      for (const [name, arr] of Object.entries(entry.metrics)) {
+        const raw = metrics[name];
+        arr.push(name in metrics && raw !== null && raw !== undefined ? Number(raw) : null);
+      }
+    }
+
+    function scheduleRender() {
+      if (renderScheduled) return;
+      renderScheduled = true;
+      requestAnimationFrame(() => {
+        renderScheduled = false;
+        render();
+      });
+    }
+
+    function renderNodeList(container, nodeData) {
+      for (const folder of nodeData.folders) {
+        const isCollapsed = collapsedKeys.has(folder.nodeKey);
+        const groupEl = document.createElement("div");
+        groupEl.className = "tree-group";
+
+        const rowEl = document.createElement("div");
+        rowEl.className = "tree-node folder-node";
+        rowEl.style.paddingLeft = `${8 + folder.depth * 16}px`;
+        rowEl.setAttribute("role", "treeitem");
+        rowEl.setAttribute("aria-expanded", String(!isCollapsed));
+        rowEl.title = folder.label;
+
+        const caretEl = document.createElement("span");
+        caretEl.className = "tree-caret";
+        caretEl.textContent = isCollapsed ? "▶" : "▼";
+
+        const labelEl = document.createElement("span");
+        labelEl.textContent = folder.label;
+
+        rowEl.appendChild(caretEl);
+        rowEl.appendChild(labelEl);
+        rowEl.onmousedown = (e) => {
+          e.preventDefault();
+          treeEl.focus({ preventScroll: true });
+          toggleCollapse(folder.nodeKey);
+        };
+        groupEl.appendChild(rowEl);
+
+        if (!isCollapsed) {
+          renderNodeList(groupEl, folder);
+        }
+
+        container.appendChild(groupEl);
+      }
+
+      for (const leaf of nodeData.leaves) {
+        const s = leaf.series;
+        const leafIdx = visibleLeafKeys.length;
+        visibleLeafKeys.push(s.key);
+
+        const leafEl = document.createElement("div");
+        leafEl.className = "tree-node leaf-node";
+        leafEl.style.paddingLeft = `${26 + leaf.depth * 16}px`;
+        leafEl.dataset.key = s.key;
+        leafEl.setAttribute("role", "treeitem");
+        leafEl.setAttribute("aria-selected", String(s.key === selectedKey));
+        if (s.key === selectedKey) leafEl.classList.add("selected");
+        leafEl.title = leaf.label;
+
+        const nameEl = document.createElement("span");
+        nameEl.textContent = leaf.label;
+
+        const countEl = document.createElement("span");
+        countEl.className = "tree-meta";
+        countEl.textContent = String(s.times.length);
+
+        leafEl.appendChild(nameEl);
+        leafEl.appendChild(countEl);
+        leafEl.onmousedown = (e) => {
+          e.preventDefault();
+          treeEl.focus({ preventScroll: true });
+          selectLeafByIndex(leafIdx, false);
+        };
+        container.appendChild(leafEl);
+      }
+    }
+
+    function updateTreeActionButtons() {
+      const hasFolders = knownFolderKeys.size > 0;
+      btnExpandAll.disabled = !hasFolders || collapsedKeys.size === 0;
+      btnCollapseAll.disabled = !hasFolders || collapsedKeys.size >= knownFolderKeys.size;
+    }
+
+    function renderTree(treeData) {
+      const wasFocused = document.activeElement === treeEl || treeEl.contains(document.activeElement);
+      treeEl.innerHTML = "";
+      visibleLeafKeys = [];
+      renderNodeList(treeEl, treeData);
+      updateTreeActionButtons();
+      if (wasFocused && document.activeElement !== treeEl) {
+        treeEl.focus({ preventScroll: true });
+      }
+    }
+
+    let lastPlotClick = { time: 0, x: null };
+
+    function bindPlotListeners() {
+      if (!plotEl || typeof plotEl.on !== "function" || plotEl._hasPlotListeners) return;
+      plotEl._hasPlotListeners = true;
+
+      plotEl.on("plotly_relayout", (eventData) => {
+        if (!eventData) return;
+        if (eventData["xaxis.autorange"] === true) {
+          userZoomedX = false;
+          manualXRange = null;
+          scheduleRender();
+          return;
+        }
+        if ("xaxis.range[0]" in eventData && "xaxis.range[1]" in eventData) {
+          userZoomedX = true;
+          manualXRange = [eventData["xaxis.range[0]"], eventData["xaxis.range[1]"]];
+        }
+      });
+
+      plotEl.on("plotly_click", (eventData) => {
+        if (!eventData || !eventData.points || !eventData.points.length) return;
+        const pt = eventData.points[0];
+        const now = Date.now();
+        const isDouble = (now - lastPlotClick.time) < 450 && lastPlotClick.x === pt.x;
+        lastPlotClick = { time: now, x: pt.x };
+        if (!isDouble) return;
+
+        lastPlotClick = { time: 0, x: null };
+        const cd = pt.customdata;
+        const tsStr = Array.isArray(cd) ? cd[0] : pt.x;
+        const logIdx = Array.isArray(cd) ? cd[1] : null;
+        let tsMs = null;
+        if (typeof tsStr === "string") {
+          const parsed = Date.parse(tsStr.endsWith("Z") ? tsStr : `${tsStr}Z`);
+          if (Number.isFinite(parsed)) tsMs = parsed;
+        }
+        openLogsAt(logIdx, tsMs);
+      });
+    }
+
+    function render() {
+      const treeData = buildTree();
+      const allKeys = Object.keys(seriesByKey);
+      if (!selectedKey || !(selectedKey in seriesByKey)) {
+        selectedKey = allKeys.length ? allKeys[0] : null;
+        treeDirty = true;
+      }
+      if (treeDirty) {
+        renderTree(treeData);
+        treeDirty = false;
+      } else {
+        updateTreeActionButtons();
+      }
+
+      // Skip Plotly layout updates while the Events tab is hidden (avoids 0x0 container sizing)
+      if (activeTab !== "events") {
+        return;
+      }
+
+      if (!selectedKey) {
+        metaTitleEl.textContent = "No events recorded";
+        metaStatsEl.textContent = "";
+        plotEl._lastMetricCount = 0;
+        Plotly.react(plotEl, [], {
+          ...PLOT_DARK_BASE,
+          annotations: [{
+            text: "Waiting for events...",
+            xref: "paper", yref: "paper", x: 0.5, y: 0.5,
+            showarrow: false, font: { size: 15, color: "#8b949e" }
+          }],
+          xaxis: { visible: false },
+          yaxis: { visible: false },
+          margin: { t: 30, r: 20, b: 40, l: 60 }
+        }, { responsive: true });
+        bindPlotListeners();
+        return;
+      }
+
+      const src = seriesByKey[selectedKey];
+      const metricNames = Object.keys(src.metrics);
+      const bounds = globalBounds();
+      const earliestTs = bounds ? bounds[0] : null;
+      const latestTs = bounds ? bounds[1] : null;
+
+      const headerTitle = src.title || (src.path && src.path.length ? src.path.join(" / ") : "Events");
+      metaTitleEl.textContent = headerTitle;
+      metaStatsEl.textContent = `${src.times.length.toLocaleString()} events · double-click a point to view log`;
+
+      if (!metricNames.length) {
+        plotEl._lastMetricCount = 0;
+        Plotly.react(plotEl, [], {
+          ...PLOT_DARK_BASE,
+          title: src.units ? { text: src.units, font: { size: 14, color: "#e6edf3" } } : undefined,
+          annotations: [{
+            text: "No event values",
+            xref: "paper", yref: "paper", x: 0.5, y: 0.5,
+            showarrow: false, font: { color: "#8b949e" }
+          }]
+        }, { responsive: true });
+        bindPlotListeners();
+        return;
+      }
+
+      const n = metricNames.length;
+      const traces = [];
+      const layout = {
+        ...PLOT_DARK_BASE,
+        grid: { rows: n, columns: 1, pattern: "coupled", roworder: "top to bottom" },
+        margin: { t: src.units ? 42 : 20, r: 24, b: 55, l: 75 },
+        showlegend: false,
+        hovermode: "x unified",
+        spikedistance: -1,
+        title: src.units ? { text: src.units, font: { size: 14, color: "#e6edf3" } } : undefined,
+      };
+
+      const isPointPlot = src.plot_type === "point";
+
+      metricNames.forEach((mName, idx) => {
+        const axisSuffix = idx === 0 ? "" : String(idx + 1);
+        const color = TRACE_COLORS[idx % TRACE_COLORS.length];
+        const [validTimes, validValues, validIdxs] = extractValidPoints(
+          src.times,
+          src.metrics[mName],
+          src.log_indices
+        );
+
+        if (isPointPlot) {
+          const xs = validTimes.map(t => toUtcString(t));
+          const ys = validValues;
+
+          // Vertical stems from 0 to each reported point's value
+          const stemX = [];
+          const stemY = [];
+          for (let i = 0; i < xs.length; i++) {
+            stemX.push(xs[i], xs[i], null);
+            stemY.push(0, ys[i], null);
+          }
+
+          traces.push({
+            x: stemX,
+            y: stemY,
+            type: "scatter",
+            mode: "lines",
+            line: { width: 2, color },
+            hoverinfo: "skip",
+            xaxis: "x",
+            yaxis: `y${axisSuffix}`,
+            showlegend: false
+          });
+
+          // Invisible hit targets at stem tops for hover tooltips & double-click navigation
+          traces.push({
+            x: xs,
+            y: ys,
+            customdata: xs.map((t, i) => [t, validIdxs[i]]),
+            name: mName,
+            type: "scatter",
+            mode: "markers",
+            cliponaxis: false,
+            marker: { size: 8, opacity: 0, color },
+            xaxis: "x",
+            yaxis: `y${axisSuffix}`,
+            hovertemplate: `<b>${mName}</b>: %{y:,} @ %{customdata[0]}<extra></extra>`
+          });
+        } else {
+          const [xs, ys, idxs] = extendSeriesToBounds(
+            validTimes,
+            validValues,
+            validIdxs,
+            earliestTs,
+            latestTs
+          );
+
+          traces.push({
+            x: xs,
+            y: ys,
+            customdata: xs.map((t, i) => [t, idxs[i]]),
+            name: mName,
+            type: "scatter",
+            mode: "lines",
+            cliponaxis: false,
+            line: { shape: "hv", width: 1.8, color },
+            xaxis: "x",
+            yaxis: `y${axisSuffix}`,
+            hovertemplate: `<b>${mName}</b>: %{y:,} @ %{customdata[0]}<extra></extra>`
+          });
+        }
+
+        layout[`yaxis${axisSuffix}`] = {
+          title: { text: mName, font: { size: 12, color: "#c9d1d9" } },
+          rangemode: "tozero",
+          gridcolor: "#21262d",
+          zerolinecolor: "#30363d",
+          linecolor: "#30363d",
+          tickfont: { color: "#8b949e" }
+        };
+      });
+
+      const activeXRange = userZoomedX && manualXRange
+        ? manualXRange
+        : (bounds ? [toUtcString(bounds[0]), toUtcString(bounds[1])] : undefined);
+
+      layout.xaxis = {
+        title: { text: "Time (UTC)", font: { size: 12, color: "#c9d1d9" } },
+        type: "date",
+        range: activeXRange,
+        hoverformat: TIME_FORMAT,
+        automargin: true,
+        gridcolor: "#21262d",
+        linecolor: "#30363d",
+        spikecolor: "#8b949e",
+        tickfont: { color: "#8b949e" }
+      };
+
+      if (plotEl._lastMetricCount !== n) {
+        plotEl._lastMetricCount = n;
+        plotEl._hasPlotListeners = false;
+        Plotly.newPlot(plotEl, traces, layout, { responsive: true });
+      } else {
+        Plotly.react(plotEl, traces, layout, { responsive: true });
+      }
+      bindPlotListeners();
+    }
+
+    // --- Logs Monitor ---
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function highlightText(text, query) {
+      const escaped = escapeHtml(text);
+      if (!query) return escaped;
+      const escapedQuery = escapeHtml(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`(${escapedQuery})`, "gi");
+      return escaped.replace(re, "<mark>$1</mark>");
+    }
+
+    function updateLogBadge() {
+      logsTotalBadgeEl.textContent = totalLogs.toLocaleString();
+    }
+
+    function updatePagerState() {
+      updateLogBadge();
+
+      const startLine = readerEntries.length ? readerOffset + 1 : 0;
+      const endLine = readerOffset + readerEntries.length;
+      const totalPages = Math.max(1, Math.ceil(totalLogs / PAGE_SIZE));
+      const currentPage = totalLogs > 0 ? Math.floor(readerOffset / PAGE_SIZE) + 1 : 1;
+
+      pagerInfoEl.textContent =
+        `Lines ${startLine.toLocaleString()} – ${endLine.toLocaleString()} of ${totalLogs.toLocaleString()} (Page ${currentPage.toLocaleString()} / ${totalPages.toLocaleString()})`;
+
+      btnPageFirst.disabled = readerOffset <= 0;
+      btnPagePrev.disabled = readerOffset <= 0;
+      btnPageNext.disabled = endLine >= totalLogs;
+      btnPageLast.disabled = endLine >= totalLogs;
+    }
+
+    function renderLogEntries(scrollMode = "none") {
+      updatePagerState();
+
+      if (!readerEntries.length) {
+        logContainerEl.innerHTML = `<div class="log-empty">${totalLogs === 0 ? "No log entries recorded yet." : "No matching log entries."}</div>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      let targetEl = null;
+
+      for (const entry of readerEntries) {
+        const row = document.createElement("div");
+        row.className = "log-row";
+        if (readerTargetIndex !== null && entry.index === readerTargetIndex) {
+          row.classList.add("target-row");
+          targetEl = row;
+        }
+
+        const ln = document.createElement("span");
+        ln.className = "log-ln";
+        ln.textContent = String(entry.index + 1);
+        row.appendChild(ln);
+
+        if (entry.ts !== null && entry.ts !== undefined) {
+          const tsSpan = document.createElement("span");
+          tsSpan.className = "log-ts";
+          tsSpan.textContent = toUtcString(Number(entry.ts));
+          row.appendChild(tsSpan);
+        }
+
+        const txt = document.createElement("span");
+        txt.className = "log-text";
+        txt.innerHTML = highlightText(entry.text, searchQuery);
+        row.appendChild(txt);
+
+        frag.appendChild(row);
+      }
+
+      logContainerEl.innerHTML = "";
+      logContainerEl.appendChild(frag);
+
+      programmaticScroll = true;
+      if (scrollMode === "target" && targetEl) {
+        targetEl.scrollIntoView({ block: "center" });
+      } else if (scrollMode === "bottom") {
+        logContainerEl.scrollTop = logContainerEl.scrollHeight;
+      } else if (scrollMode === "top") {
+        logContainerEl.scrollTop = 0;
+      }
+      requestAnimationFrame(() => {
+        programmaticScroll = false;
+      });
+    }
+
+    async function loadLogPage(offset = null, scrollToBottom = false) {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
+      if (offset !== null) {
+        params.set("offset", String(Math.max(0, offset)));
+      }
+      const res = await fetch(`/api/logs?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      totalLogs = data.total;
+      readerOffset = data.offset;
+      readerEntries = data.entries || [];
+      readerTargetIndex = null;
+      if (readerEntries.length > 0) {
+        readerInitialized = true;
+      }
+      readerTailing = scrollToBottom && (readerOffset + readerEntries.length >= totalLogs);
+      renderLogEntries(scrollToBottom ? "bottom" : "top");
+    }
+
+    async function openLogsAt(logIndex, tsMs) {
+      switchTab("logs");
+      clearSearchState(false);
+
+      const params = new URLSearchParams({
+        before: String(SEARCH_BEFORE),
+        after: String(SEARCH_AFTER),
+      });
+      if (logIndex !== null && logIndex !== undefined) {
+        params.set("index", String(logIndex));
+      }
+      if (tsMs !== null && tsMs !== undefined) {
+        params.set("ts", String(tsMs));
+      }
+
+      const res = await fetch(`/api/logs/around?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      totalLogs = data.total;
+      readerOffset = data.offset;
+      readerEntries = data.entries || [];
+      readerTargetIndex = data.target_index;
+      readerInitialized = true;
+      readerTailing = false;
+      renderLogEntries("target");
+    }
+
+    async function runLogSearch(query, matchNum = 0) {
+      const trimmed = query.trim();
+      if (!trimmed) {
+        clearSearchState(true);
+        return;
+      }
+      searchQuery = trimmed;
+      const params = new URLSearchParams({
+        q: trimmed,
+        match_num: String(matchNum),
+        before: String(SEARCH_BEFORE),
+        after: String(SEARCH_AFTER),
+      });
+      const res = await fetch(`/api/logs/search?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+
+      totalLogs = data.total;
+      searchTotalMatches = data.total_matches;
+      searchMatchNum = data.match_num;
+      btnSearchClear.disabled = false;
+
+      if (searchTotalMatches === 0) {
+        searchStatusEl.textContent = "No matches";
+        btnSearchPrev.disabled = true;
+        btnSearchNext.disabled = true;
+        return;
+      }
+
+      searchStatusEl.textContent = `Match ${(searchMatchNum + 1).toLocaleString()} / ${searchTotalMatches.toLocaleString()}`;
+      btnSearchPrev.disabled = searchTotalMatches <= 1;
+      btnSearchNext.disabled = searchTotalMatches <= 1;
+
+      readerOffset = data.offset;
+      readerEntries = data.entries || [];
+      readerTargetIndex = data.target_index;
+      readerInitialized = true;
+      readerTailing = false;
+      renderLogEntries("target");
+    }
+
+    function clearSearchState(reloadCurrentWindow = false) {
+      searchQuery = "";
+      searchMatchNum = 0;
+      searchTotalMatches = 0;
+      logSearchInput.value = "";
+      searchStatusEl.textContent = "";
+      btnSearchPrev.disabled = true;
+      btnSearchNext.disabled = true;
+      btnSearchClear.disabled = true;
+      if (reloadCurrentWindow) {
+        readerTargetIndex = null;
+        renderLogEntries("none");
+        const onLastPage = (readerOffset + readerEntries.length) >= totalLogs;
+        readerTailing = onLastPage && isScrolledToBottom();
+      }
+    }
+
+    logSearchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const val = logSearchInput.value.trim();
+        if (!val) {
+          clearSearchState(true);
+          return;
+        }
+        if (val === searchQuery && searchTotalMatches > 0) {
+          const delta = e.shiftKey ? -1 : 1;
+          runLogSearch(val, searchMatchNum + delta);
+        } else {
+          runLogSearch(val, 0);
+        }
+      } else if (e.key === "Escape") {
+        clearSearchState(true);
+        logSearchInput.blur();
+      }
+    });
+
+    btnSearchNext.addEventListener("click", () => {
+      if (searchQuery) runLogSearch(searchQuery, searchMatchNum + 1);
+    });
+    btnSearchPrev.addEventListener("click", () => {
+      if (searchQuery) runLogSearch(searchQuery, searchMatchNum - 1);
+    });
+    btnSearchClear.addEventListener("click", () => clearSearchState(true));
+
+    btnPageFirst.addEventListener("click", () => loadLogPage(0, false));
+    btnPagePrev.addEventListener("click", () => loadLogPage(Math.max(0, readerOffset - PAGE_SIZE), false));
+    btnPageNext.addEventListener("click", () => loadLogPage(readerOffset + PAGE_SIZE, false));
+    btnPageLast.addEventListener("click", () => loadLogPage(null, true));
+
+    function scheduleTailRefresh() {
+      if (activeTab !== "logs" || (!readerInitialized && !readerTailing) || searchQuery) return;
+      if (tailRefreshTimer) return;
+      tailRefreshTimer = setTimeout(() => {
+        tailRefreshTimer = null;
+        if (activeTab === "logs" && (!readerInitialized || readerTailing) && !searchQuery) {
+          loadLogPage(null, true);
+        }
+      }, 400);
+    }
+
+    // --- SSE Stream ---
+    function connectStream() {
+      const es = new EventSource("/api/stream");
+
+      es.onopen = () => {
+        statusEl.textContent = "Live";
+        statusEl.className = "status live";
+      };
+
+      es.addEventListener("snapshot", (e) => {
+        const payload = JSON.parse(e.data);
+        for (const k of Object.keys(seriesByKey)) delete seriesByKey[k];
+        knownFolderKeys.clear();
+        collapsedKeys.clear();
+        for (const [key, s] of Object.entries(payload.series || {})) {
+          seriesByKey[key] = { ...s, key: s.key || key };
+        }
+        totalLogs = Number(payload.total_logs || 0);
+        updatePagerState();
+        renderLogEntries("none");
+        treeDirty = true;
+        scheduleRender();
+        if (activeTab === "logs" && (!readerInitialized || readerTailing) && !searchQuery && totalLogs > 0) {
+          loadLogPage(null, true);
+        }
+      });
+
+      es.addEventListener("samples", (e) => {
+        const batch = JSON.parse(e.data);
+        for (const ev of batch) applySample(ev);
+        scheduleRender();
+      });
+
+      es.addEventListener("log_count", (e) => {
+        const data = JSON.parse(e.data);
+        totalLogs = Number(data.total || 0);
+        if (activeTab === "logs" && (!readerInitialized || readerTailing) && !searchQuery && totalLogs > 0) {
+          scheduleTailRefresh();
+        } else {
+          updatePagerState();
+        }
+      });
+
+      es.onerror = () => {
+        statusEl.textContent = "Reconnecting...";
+        statusEl.className = "status offline";
+      };
+    }
+
+    window.addEventListener("resize", () => {
+      if (activeTab === "events") {
+        Plotly.Plots.resize(plotEl);
+      }
+    });
+
+    renderLogEntries("none");
+    connectStream();
+  </script>
+</body>
+</html>
